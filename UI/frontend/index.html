@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Expense Pro Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin:0;
+    font-family:'Segoe UI';
+    background:#121212;
+    color:white;
+}
+
+/* Sidebar */
+.sidebar {
+    width:230px;
+    height:100vh;
+    background:#1a1a1a;
+    position:fixed;
+    padding:20px;
+}
+
+.sidebar h2 { color:#00ffc3; }
+
+.sidebar a {
+    display:block;
+    margin:15px 0;
+    color:#aaa;
+    text-decoration:none;
+}
+
+.sidebar a:hover { color:white; }
+
+/* Main */
+.main {
+    margin-left:250px;
+    padding:20px;
+}
+
+/* Cards */
+.cards {
+    display:flex;
+    gap:20px;
+}
+
+.card {
+    background:#1f1f2e;
+    padding:20px;
+    border-radius:12px;
+    width:200px;
+    box-shadow:0 0 10px rgba(0,0,0,0.5);
+}
+
+/* Sections */
+.section {
+    background:#1f1f2e;
+    padding:20px;
+    margin-top:20px;
+    border-radius:12px;
+}
+
+/* Buttons */
+button {
+    background:#00ffc3;
+    border:none;
+    padding:8px 12px;
+    margin:5px;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+/* Inputs */
+input {
+    padding:8px;
+    margin:5px;
+    border:none;
+    border-radius:5px;
+}
+
+/* Table */
+table {
+    width:100%;
+    margin-top:10px;
+    border-collapse:collapse;
+}
+
+th, td {
+    padding:10px;
+    border-bottom:1px solid #333;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>Expense</h2>
+    <a>Dashboard</a>
+    <a>Expenses</a>
+</div>
+
+<div class="main">
+
+<h1>Dashboard</h1>
+
+<div class="cards">
+    <div class="card">
+        <h3>Total</h3>
+        ₹ <span id="total">0</span>
+    </div>
+
+    <div class="card">
+        <h3>Entries</h3>
+        <span id="count">0</span>
+    </div>
+</div>
+
+<div class="section">
+    <h3>Add Expense</h3>
+    <input id="amount" placeholder="Amount">
+    <input id="category" placeholder="Category">
+    <input id="desc" placeholder="Description">
+    <input id="date" placeholder="YYYY-MM-DD">
+    <button onclick="addExpense()">Add</button>
+    <button onclick="loadData()">Refresh</button>
+</div>
+
+<div class="section">
+    <h3>Charts</h3>
+    <canvas id="pie"></canvas>
+    <canvas id="bar"></canvas>
+</div>
+
+<div class="section">
+    <h3>Expenses</h3>
+    <table id="table"></table>
+</div>
+
+</div>
+
+<script>
+
+let pieChart, barChart;
+
+function loadData(){
+fetch("http://localhost:8080/expenses")
+.then(r=>r.json())
+.then(data=>{
+
+let table=document.getElementById("table");
+
+table.innerHTML="<tr><th>ID</th><th>Amount</th><th>Category</th><th>Description</th><th>Date</th><th>Action</th></tr>";
+
+let total=0;
+let map={};
+
+data.forEach(d=>{
+total+=d.amount;
+
+map[d.category]=(map[d.category]||0)+d.amount;
+
+let row=table.insertRow();
+
+row.insertCell(0).innerText=d.id;
+row.insertCell(1).innerText=d.amount;
+row.insertCell(2).innerText=d.category;
+row.insertCell(3).innerText=d.description;
+row.insertCell(4).innerText=d.date;
+
+row.insertCell(5).innerHTML=`
+<button onclick="deleteExpense(${d.id})">Delete</button>
+<button onclick="editExpense(${d.id},${d.amount},'${d.category}','${d.description}')">Edit</button>
+`;
+});
+
+document.getElementById("total").innerText=total;
+document.getElementById("count").innerText=data.length;
+
+drawCharts(map);
+
+});
+}
+
+function addExpense(){
+fetch(`http://localhost:8080/add?amount=${amount.value}&category=${category.value}&desc=${desc.value}&date=${date.value}`)
+.then(()=>loadData());
+}
+
+function deleteExpense(id){
+fetch(`http://localhost:8080/delete?id=${id}`)
+.then(()=>loadData());
+}
+
+function editExpense(id,a,c,d){
+let na=prompt("Amount",a);
+let nc=prompt("Category",c);
+let nd=prompt("Desc",d);
+
+fetch(`http://localhost:8080/update?id=${id}&amount=${na}&category=${nc}&desc=${nd}`)
+.then(()=>loadData());
+}
+
+function drawCharts(map){
+
+if(pieChart) pieChart.destroy();
+if(barChart) barChart.destroy();
+
+pieChart=new Chart(document.getElementById("pie"),{
+type:"pie",
+data:{
+labels:Object.keys(map),
+datasets:[{data:Object.values(map)}]
+}
+});
+
+barChart=new Chart(document.getElementById("bar"),{
+type:"bar",
+data:{
+labels:Object.keys(map),
+datasets:[{data:Object.values(map)}]
+}
+});
+
+}
+
+</script>
+
+</body>
+</html>
